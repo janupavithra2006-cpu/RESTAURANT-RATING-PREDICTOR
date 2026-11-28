@@ -75,27 +75,36 @@ pip install -r requirements.txt
 
 ## 💻 How to Run the Applications & Scripts
 
-### 🌟 1. Run the Primary Two-Mode Web App (Flask)
+### 🚀 Option A: One-Click Launch (Easiest)
+Simply double-click the included batch launcher files:
+- **`run_server.bat`**: Launches the primary Two-Mode Flask Web App on `http://127.0.0.1:5000`
+- **`run_streamlit.bat`**: Launches the Streamlit Luxury App on `http://localhost:8501`
+
+---
+
+### 💻 Option B: Terminal / PowerShell Commands
+
+> **Important:** Your machine has both **Python 3.14** and **Python 3.12** installed. Machine learning libraries (`shap`, `xgboost`, `lightgbm`) require **Python 3.12** (`C:\Users\janup\AppData\Local\Programs\Python\Python312\python.exe`). Running bare `python` defaults to Python 3.14 on system PATH.
+
+#### 1. Run the Primary Two-Mode Web App (Flask + SHAP)
 ```powershell
-python server.py
+& "C:\Users\janup\AppData\Local\Programs\Python\Python312\python.exe" server.py
 ```
-*(Or: `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" server.py`)*
-
-Open your browser and navigate to:
-```
-http://127.0.0.1:5000
-```
-
-### 📊 2. Run the Streamlit Luxury App
+*Or using the Windows launcher:*
 ```powershell
-streamlit run app.py
+.\run_server.bat
 ```
-*(Or: `& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" -m streamlit run app.py`)*
+Then open your browser at **http://127.0.0.1:5000**
 
-Open your browser at:
+#### 2. Run the Streamlit Luxury App
+```powershell
+& "C:\Users\janup\AppData\Local\Programs\Python\Python312\python.exe" -m streamlit run app.py
 ```
-http://localhost:8501
+*Or using the Windows launcher:*
+```powershell
+.\run_streamlit.bat
 ```
+Then open your browser at **http://localhost:8501**
 
 ---
 
