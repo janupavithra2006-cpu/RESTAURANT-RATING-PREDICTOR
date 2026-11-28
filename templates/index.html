@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant Rating Predictor - Two-Mode Architecture</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <!-- 7-SECOND CINEMATIC INTRO SCREEN -->
+    <div id="loader-screen">
+        <div class="loader-content">
+            <div class="loader-logo">
+                <svg viewBox="0 0 100 100" class="food-icon" fill="none" stroke="currentColor">
+                    <path d="M 15 70 A 35 35 0 0 1 85 70 Z" stroke-width="3" stroke="#c59b27" fill="rgba(197, 155, 39, 0.08)"/>
+                    <circle cx="50" cy="32" r="5" stroke-width="3" stroke="#c59b27" fill="#c59b27"/>
+                    <line x1="8" y1="72" x2="92" y2="72" stroke-width="4" stroke="#c59b27" stroke-linecap="round"/>
+                    <line x1="20" y1="78" x2="80" y2="78" stroke-width="2" stroke="#8a6f27" stroke-linecap="round"/>
+                    <path d="M 40 22 Q 45 14 42 8" stroke-width="2" stroke="rgba(197, 155, 39, 0.5)" stroke-linecap="round"/>
+                    <path d="M 50 20 Q 55 12 52 6" stroke-width="2" stroke="rgba(197, 155, 39, 0.5)" stroke-linecap="round"/>
+                    <path d="M 60 22 Q 65 14 62 8" stroke-width="2" stroke="rgba(197, 155, 39, 0.5)" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <h1 class="loader-title">RESTAURANT RATING PREDICTOR</h1>
+            <p class="loader-sub">Two-Mode Machine Learning System Initialized</p>
+            <div class="loader-track">
+                <div id="loader-fill" class="loader-fill"></div>
+            </div>
+            <div id="loader-countdown" class="loader-timer">7s</div>
+        </div>
+    </div>
+
+    <!-- MAIN INTERFACE -->
+    <div class="app-layout">
+        
+        <!-- SIDEBAR (LEFT) -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-emblem">
+                    <svg viewBox="0 0 24 24" width="22" height="22" stroke="#c59b27" stroke-width="2" fill="none">
+                        <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+                        <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+                        <line x1="6" y1="1" x2="6" y2="4"></line>
+                        <line x1="10" y1="1" x2="10" y2="4"></line>
+                        <line x1="14" y1="1" x2="14" y2="4"></line>
+                    </svg>
+                </div>
+                <div>
+                    <div class="brand-title">RESTAURANT ML</div>
+                    <div class="brand-sub">Two-Mode Engine</div>
+                </div>
+            </div>
+
+            <!-- NAVIGATION ITEMS (DASHBOARD AT TOP, FEATURES BELOW) -->
+            <nav class="nav-menu">
+                <button class="nav-item active" data-tab="tab-dashboard">
+                    <span class="nav-icon">📊</span>
+                    <span>Dashboard</span>
+                </button>
+                <div class="nav-label">FEATURES</div>
+                <button class="nav-item" data-tab="tab-existing">
+                    <span class="nav-icon">🏛️</span>
+                    <span>Existing Restaurant</span>
+                </button>
+                <button class="nav-item" data-tab="tab-new">
+                    <span class="nav-icon">✏️</span>
+                    <span>Predict New Restaurant</span>
+                </button>
+                <button class="nav-item" data-tab="tab-insights">
+                    <span class="nav-icon">📈</span>
+                    <span>Model Insights</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-model-badge">
+                <div class="model-name">MODE 1 (WITH VOTES)</div>
+                <div class="model-stat">Test R²: <b>{{ "%.4f"|format(mode1_stats.r2_score) }}</b> | MAE: <b>{{ "%.4f"|format(mode1_stats.mae) }}</b></div>
+                <div class="model-name" style="margin-top: 0.6rem;">MODE 2 (PRE-LAUNCH)</div>
+                <div class="model-stat">Test R²: <b>{{ "%.4f"|format(mode2_stats.r2_score) }}</b> | MAE: <b>{{ "%.4f"|format(mode2_stats.mae) }}</b></div>
+            </div>
+        </aside>
+
+        <!-- MAIN VIEW (RIGHT) -->
+        <main class="main-content">
+            
+            <!-- HEADER -->
+            <header class="top-header">
+                <div>
+                    <h2 id="section-title">Dashboard</h2>
+                    <p class="section-desc" id="section-desc">Dataset metrics and two-mode regression pipeline performance.</p>
+                </div>
+            </header>
+
+            <!-- TAB 1: DASHBOARD -->
+            <section id="tab-dashboard" class="tab-pane active">
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-header">TOTAL RESTAURANTS</div>
+                        <div class="stat-val">{{ "{:,}".format(stats.total_restaurants) }}</div>
+                        <div class="stat-sub">Across 141 global cities</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-header">RATED RESTAURANTS</div>
+                        <div class="stat-val">{{ "{:,}".format(stats.rated_restaurants) }}</div>
+                        <div class="stat-sub">Active review ratings (1.8 - 4.9)</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-header">AVERAGE RATING</div>
+                        <div class="stat-val">{{ "%.2f"|format(stats.average_rating) }} ★</div>
+                        <div class="stat-sub">Global baseline mean score</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-header">UNRATED RESTAURANTS</div>
+                        <div class="stat-val">{{ "{:,}".format(stats.unrated_restaurants) }}</div>
+                        <div class="stat-sub">Zero votes / Not rated (0.0)</div>
+                    </div>
+                </div>
+
+                <div class="card-panel">
+                    <div class="panel-heading">DUAL ARCHITECTURE PERFORMANCE BENCHMARKS</div>
+                    <p class="panel-info">The application maintains two specialized models to avoid requiring hypothetical inputs for new restaurants:</p>
+                    <div class="metrics-row">
+                        <div class="metric-item">
+                            <div class="metric-lbl">Mode 1: Established (With Votes)</div>
+                            <div class="metric-num">{{ "%.4f"|format(mode1_stats.r2_score) }} R²</div>
+                            <div class="metric-note">Test MAE: <b>{{ "%.4f"|format(mode1_stats.mae) }} ★</b> | 5-Fold CV: {{ "%.4f"|format(mode1_stats.cv_r2) }}</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-lbl">Mode 2: Pre-Launch (Without Votes)</div>
+                            <div class="metric-num">{{ "%.4f"|format(mode2_stats.r2_score) }} R²</div>
+                            <div class="metric-note">Test MAE: <b>{{ "%.4f"|format(mode2_stats.mae) }} ★</b> | 5-Fold CV: {{ "%.4f"|format(mode2_stats.cv_r2) }}</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-lbl">Underlying Ensemble</div>
+                            <div class="metric-num">Voting Regressor</div>
+                            <div class="metric-note">XGBoost (40%) + LightGBM (40%) + GradientBoosting (20%)</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: EXISTING RESTAURANT -->
+            <section id="tab-existing" class="tab-pane">
+                <div class="card-panel">
+                    <div class="panel-heading">SEARCH EXISTING RESTAURANT ARCHIVE</div>
+                    <p class="panel-info">Select an established restaurant from the original dataset. Evaluates model precision against recorded actual ratings.</p>
+                    
+                    <div class="search-bar-wrap">
+                        <input type="text" id="restaurant-search" placeholder="Search by name (e.g. Barbeque Nation, Ooma, Farzi Cafe)..." autocomplete="off">
+                    </div>
+
+                    <div class="select-wrap">
+                        <label for="restaurant-dropdown">Selected Restaurant:</label>
+                        <select id="restaurant-dropdown">
+                            {% for r in sample_restaurants %}
+                                <option value="{{ r.Display_Label }}">{{ r.Display_Label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <button id="btn-compare" class="action-btn">Compare Ratings</button>
+                </div>
+
+                <!-- COMPARISON RESULT CARD -->
+                <div id="existing-result" class="card-panel" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem;">
+                        <div class="panel-heading" id="res-name-heading" style="margin-bottom: 0;">RESTAURANT DETAILS</div>
+                        <!-- FEATURE 1: SPLIT BADGE (GREEN FOR TRAIN, BLUE FOR TEST) -->
+                        <span id="res-split-badge" class="split-badge badge-train">Training Set (80%)</span>
+                    </div>
+
+                    <!-- FEATURE 3: UNRATED RESTAURANT ALERT -->
+                    <div id="unrated-warning-banner" class="alert-box" style="display: none;">
+                        ⚠️ <b>Unrated in dataset (0.0 / 0 votes)</b> — showing <b>Mode 2 Pre-Launch estimate</b> instead based on inherent location, cuisine, pricing & services.
+                    </div>
+
+                    <div class="meta-row">
+                        <div class="meta-item"><span class="meta-k">Location:</span> <span id="res-loc"></span></div>
+                        <div class="meta-item"><span class="meta-k">Cuisines:</span> <span id="res-cui"></span></div>
+                        <div class="meta-item"><span class="meta-k">Cost for Two:</span> <span id="res-cost"></span></div>
+                        <div class="meta-item"><span class="meta-k">Recorded Votes:</span> <span id="res-votes"></span></div>
+                        <div class="meta-item"><span class="meta-k">Pipeline Used:</span> <span id="res-pipeline" style="color: #c59b27;">Mode 1</span></div>
+                    </div>
+
+                    <div class="ratings-comparison-grid">
+                        <div class="rating-box actual-box">
+                            <div class="rating-tag">ACTUAL RATING</div>
+                            <div class="rating-score" id="res-actual">-</div>
+                            <div class="rating-note" id="res-actual-note">Recorded in dataset</div>
+                        </div>
+                        <div class="rating-box predicted-box">
+                            <div class="rating-tag">PREDICTED RATING</div>
+                            <div class="rating-score" id="res-predicted">-</div>
+                            <div class="rating-note">Machine Learning Prediction</div>
+                        </div>
+                        <div class="rating-box error-box">
+                            <div class="rating-tag">ABSOLUTE ERROR</div>
+                            <div class="rating-score" id="res-error">-</div>
+                            <div class="rating-note">|Actual - Predicted|</div>
+                        </div>
+                    </div>
+
+                    <div class="visual-bars">
+                        <div class="bar-group">
+                            <div class="bar-label"><span>Actual Rating</span><span id="bar-act-val"></span></div>
+                            <div class="bar-track"><div id="bar-act-fill" class="bar-fill red-fill"></div></div>
+                        </div>
+                        <div class="bar-group">
+                            <div class="bar-label"><span>Predicted Rating</span><span id="bar-pred-val"></span></div>
+                            <div class="bar-track"><div id="bar-pred-fill" class="bar-fill gold-fill"></div></div>
+                        </div>
+                    </div>
+
+                    <!-- FEATURE 2: WHY THIS RATING? (EXPLAINABLE AI) -->
+                    <div class="explainability-section">
+                        <div class="explain-title">🔍 Why This Rating? (Top 3 Contributing Factors)</div>
+                        <div id="existing-explain-factors" class="factors-container">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: PREDICT NEW RESTAURANT -->
+            <section id="tab-new" class="tab-pane">
+                <div class="card-panel">
+                    <div class="panel-heading">PREDICTION SYSTEM MODE SELECTION</div>
+                    <p class="panel-info">Choose your scenario to ensure the appropriate model pipeline is utilized:</p>
+                    
+                    <div class="mode-selector-grid">
+                        <label class="mode-card active" id="label-mode2">
+                            <input type="radio" name="prediction_mode" value="mode2" checked>
+                            <div class="mode-title">🌱 Mode 2: Pre-Launch New Restaurant (Recommended)</div>
+                            <div class="mode-desc">Does not ask for hypothetical votes. Predicts rating purely based on location, cuisine, pricing, and services. Uses Model 2 (Test R² ≈ 0.559, MAE ≈ 0.289).</div>
+                        </label>
+                        <label class="mode-card" id="label-mode1">
+                            <input type="radio" name="prediction_mode" value="mode1">
+                            <div class="mode-title">⭐ Mode 1: Established Restaurant with Known Review Volume</div>
+                            <div class="mode-desc">Requires customer vote count. Uses Model 1 (Test R² ≈ 0.665, MAE ≈ 0.240). Best when estimating rating after establishing an audience.</div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="card-panel">
+                    <div class="panel-heading" id="form-heading">RESTAURANT SPECIFICATIONS</div>
+                    <form id="new-rest-form">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Country Code</label>
+                                <input type="number" id="inp-country" value="1" min="1" max="300" required>
+                            </div>
+                            <div class="form-group">
+                                <label>City</label>
+                                <select id="inp-city">
+                                    {% for c in cities %}
+                                        <option value="{{ c }}" {% if c == "New Delhi" %}selected{% endif %}>{{ c }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Locality</label>
+                                <select id="inp-locality">
+                                    {% for l in top_localities %}
+                                        <option value="{{ l }}">{{ l }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Currency</label>
+                                <select id="inp-currency">
+                                    {% for cur in currencies %}
+                                        <option value="{{ cur }}" {% if "Rupees" in cur %}selected{% endif %}>{{ cur }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Latitude</label>
+                                <input type="number" id="inp-lat" value="28.6328" step="0.0001" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Longitude</label>
+                                <input type="number" id="inp-lon" value="77.2195" step="0.0001" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Primary Cuisine</label>
+                                <select id="inp-cuisine">
+                                    {% for cui in top_cuisines %}
+                                        <option value="{{ cui }}">{{ cui }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Number of Cuisines Offered</label>
+                                <input type="number" id="inp-num-cuisines" value="2" min="1" max="10" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Average Cost for Two</label>
+                                <input type="number" id="inp-cost" value="800" min="1" max="500000" step="50" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Price Range (1 to 4)</label>
+                                <select id="inp-price-range">
+                                    <option value="1">1 (Budget)</option>
+                                    <option value="2" selected>2 (Moderate)</option>
+                                    <option value="3">3 (Premium)</option>
+                                    <option value="4">4 (Luxury / Fine Dining)</option>
+                                </select>
+                            </div>
+                            
+                            <!-- VOTES FIELD: DYNAMICALLY TOGGLED BASED ON MODE -->
+                            <div class="form-group" id="group-votes" style="display: none;">
+                                <label>Customer Votes Count (Mode 1 Only)</label>
+                                <input type="number" id="inp-votes" value="150" min="1" max="25000">
+                                <span style="font-size: 0.7rem; color: #c59b27;">Required only when evaluating established volume.</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Services Available</label>
+                                <div class="checkbox-group">
+                                    <label class="chk-label"><input type="checkbox" id="inp-booking"> Table Booking</label>
+                                    <label class="chk-label"><input type="checkbox" id="inp-delivery" checked> Online Delivery</label>
+                                    <label class="chk-label"><input type="checkbox" id="inp-delivering-now"> Delivering Now</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="action-btn" style="margin-top: 1.5rem;">Generate Prediction</button>
+                    </form>
+                </div>
+
+                <!-- PREDICTION RESULT -->
+                <div id="new-result" class="card-panel" style="display: none;">
+                    <div class="panel-heading">PREDICTION RESULT</div>
+                    <div class="prediction-highlight">
+                        <div class="pred-label" id="res-mode-badge">MODE 2: PRE-LAUNCH PREDICTION</div>
+                        <div class="pred-score" id="new-pred-val">-</div>
+                        <div class="pred-stars" id="new-pred-stars">★★★★☆</div>
+                        <div id="res-model-details" style="font-size: 0.85rem; color: #b8ad9e; margin-bottom: 0.8rem;"></div>
+                        <p class="pred-disclaimer" id="res-disclaimer">
+                            This rating represents a statistical estimate based on inherent dining characteristics.
+                        </p>
+                    </div>
+
+                    <!-- FEATURE 2: WHY THIS RATING? (NEW RESTAURANT) -->
+                    <div class="explainability-section">
+                        <div class="explain-title">🔍 Why This Rating? (Top 3 Contributing Factors)</div>
+                        <div id="new-explain-factors" class="factors-container">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+
+                    <!-- FEATURE 4: WHAT-IF SIMULATION IN MODE 2 -->
+                    <div id="what-if-section" class="what-if-box" style="display: none;">
+                        <div class="what-if-title">🎛️ Business What-If Simulation</div>
+                        <p class="what-if-desc">Test how operational adjustments (delivery, reservations, price) dynamically influence your expected model rating in real-time:</p>
+                        
+                        <div class="what-if-grid">
+                            <div class="what-if-control">
+                                <label class="chk-label">
+                                    <input type="checkbox" id="sim-online-delivery"> Online Delivery Active
+                                </label>
+                            </div>
+                            <div class="what-if-control">
+                                <label class="chk-label">
+                                    <input type="checkbox" id="sim-table-booking"> Table Booking Service
+                                </label>
+                            </div>
+                            <div class="what-if-control" style="grid-column: span 2;">
+                                <label style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #b8ad9e;">
+                                    <span>Average Cost for Two</span>
+                                    <span id="sim-cost-label" style="color: #c59b27; font-weight: 700;">800</span>
+                                </label>
+                                <input type="range" id="sim-cost-slider" min="100" max="8000" step="50" value="800" style="width: 100%; margin-top: 0.4rem;">
+                            </div>
+                        </div>
+
+                        <div class="what-if-res-row">
+                            <div>
+                                <span style="font-size: 0.85rem; color: #8c8273;">Simulated Rating:</span>
+                                <span id="sim-rating-display" class="what-if-score">-</span>
+                            </div>
+                            <span id="sim-delta-badge" class="delta-badge badge-neutral">±0.00 stars</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: MODEL INSIGHTS -->
+            <section id="tab-insights" class="tab-pane">
+                <div class="card-panel">
+                    <div class="panel-heading">SCIENTIFIC VALIDATION & SENSITIVITY BREAKDOWN</div>
+                    <p class="panel-info">Comparison between models with and without customer review volume:</p>
+                    
+                    <div class="importance-list">
+                        <div class="imp-item">
+                            <div class="imp-name"><span>Log_Votes Impact (Review Volume)</span><span class="imp-pct">55.9% of Signal</span></div>
+                            <div class="imp-bar"><div class="imp-fill" style="width: 55.9%;"></div></div>
+                        </div>
+                        <div class="imp-item">
+                            <div class="imp-name"><span>Geographical Coordinates (Latitude & Longitude)</span><span class="imp-pct">19.3% of Signal</span></div>
+                            <div class="imp-bar"><div class="imp-fill" style="width: 19.3%;"></div></div>
+                        </div>
+                        <div class="imp-item">
+                            <div class="imp-name"><span>Primary Cuisine & Food Variety</span><span class="imp-pct">8.2% of Signal</span></div>
+                            <div class="imp-bar"><div class="imp-fill" style="width: 8.2%;"></div></div>
+                        </div>
+                        <div class="imp-item">
+                            <div class="imp-name"><span>Average Cost & Currency Parity</span><span class="imp-pct">5.4% of Signal</span></div>
+                            <div class="imp-bar"><div class="imp-fill" style="width: 5.4%;"></div></div>
+                        </div>
+                        <div class="imp-item">
+                            <div class="imp-name"><span>Service Convenience (Online Delivery & Table Booking)</span><span class="imp-pct">3.1% of Signal</span></div>
+                            <div class="imp-bar"><div class="imp-fill" style="width: 3.1%;"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
