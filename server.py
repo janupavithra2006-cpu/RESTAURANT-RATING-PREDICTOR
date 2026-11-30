@@ -33,67 +33,56 @@ train_restaurant_ids = bundle.get("train_restaurant_ids", set())
 test_restaurant_ids = bundle.get("test_restaurant_ids", set())
 
 # --- GLOBAL HIERARCHY: COUNTRIES -> CITIES -> LOCALITIES ---
-COUNTRY_CODE_MAP = {
-    1: "India",
-    14: "Australia",
-    30: "Brazil",
-    37: "Canada",
-    94: "Indonesia",
-    148: "New Zealand",
-    162: "Philippines",
-    166: "Qatar",
-    184: "Singapore",
-    189: "South Africa",
-    191: "Sri Lanka",
-    208: "Turkey",
-    214: "UAE",
-    215: "United Kingdom",
-    216: "United States",
-}
+from world_catalog import WORLD_COUNTRIES_DATA
 
-# Precompute country-to-city-to-locality and coordinates mapping from Dataset .csv
 country_catalog = {}
+# 1. Initialize with comprehensive global countries and cities
+for c_name, c_info in sorted(WORLD_COUNTRIES_DATA.items()):
+    country_catalog[c_name] = {
+        "code": c_info["code"],
+        "currency": c_info.get("currency", "Dollar($)"),
+        "cities": c_info.get("cities", {}),
+    }
+
+# 2. Enrich with exact locality distributions from the original Dataset .csv
 try:
+    COUNTRY_CODE_MAP = {
+        1: "India", 14: "Australia", 30: "Brazil", 37: "Canada",
+        94: "Indonesia", 148: "New Zealand", 162: "Philippines",
+        166: "Qatar", 184: "Singapore", 189: "South Africa",
+        191: "Sri Lanka", 208: "Turkey", 214: "UAE",
+        215: "United Kingdom", 216: "United States"
+    }
     _raw_df = pd.read_csv("Dataset .csv", encoding_errors="replace")
     _raw_df.columns = [c.strip().replace("\ufeff", "") for c in _raw_df.columns]
-    _raw_df["Country"] = _raw_df["Country Code"].map(COUNTRY_CODE_MAP).fillna("Other")
+    _raw_df["Country"] = _raw_df["Country Code"].map(COUNTRY_CODE_MAP)
 
-    for c_name, c_group in _raw_df.groupby("Country"):
-        c_code = int(c_group["Country Code"].iloc[0])
-        c_curr = str(c_group["Currency"].mode().iloc[0])
-        city_dict = {}
+    for c_name, c_group in _raw_df.dropna(subset=["Country"]).groupby("Country"):
+        if c_name not in country_catalog:
+            country_catalog[c_name] = {
+                "code": int(c_group["Country Code"].iloc[0]),
+                "currency": str(c_group["Currency"].mode().iloc[0]),
+                "cities": {}
+            }
+        c_dict = country_catalog[c_name]["cities"]
         for ct_name, ct_group in c_group.groupby("City"):
             ct_locs = sorted([str(l) for l in ct_group["Locality"].dropna().unique().tolist() if str(l).strip()])
             lat = round(float(ct_group["Latitude"].median()), 4)
             lon = round(float(ct_group["Longitude"].median()), 4)
             ct_curr = str(ct_group["Currency"].mode().iloc[0])
-            city_dict[ct_name] = {
-                "lat": lat,
-                "lon": lon,
-                "currency": ct_curr,
-                "localities": ct_locs,
-            }
-        country_catalog[c_name] = {
-            "code": c_code,
-            "currency": c_curr,
-            "cities": city_dict,
-        }
+            if ct_name not in c_dict:
+                c_dict[ct_name] = {
+                    "lat": lat,
+                    "lon": lon,
+                    "currency": ct_curr,
+                    "localities": ct_locs
+                }
+            else:
+                # Merge existing and dataset localities without duplicates
+                combined = list(dict.fromkeys(c_dict[ct_name].get("localities", []) + ct_locs))
+                c_dict[ct_name]["localities"] = combined
 except Exception as e:
-    print("Warning: could not compile country_catalog from Dataset .csv:", e)
-
-# Add generic Worldwide / Custom option
-country_catalog["Worldwide / Other Country"] = {
-    "code": 0,
-    "currency": "Dollar($)",
-    "cities": {
-        "Other / Custom City": {
-            "lat": 20.0,
-            "lon": 0.0,
-            "currency": "Dollar($)",
-            "localities": ["Other / Custom Locality"],
-        }
-    },
-}
+    print("Notice: Error during Dataset .csv catalog enrichment:", e)
 
 # Initialize TreeExplainers for SHAP feature attribution
 prep1 = model_mode1.named_steps["prep"]
