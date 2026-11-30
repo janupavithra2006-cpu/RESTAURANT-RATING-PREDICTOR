@@ -32,6 +32,69 @@ mode2_stats = bundle.get("mode_2_metrics", default_mode2)
 train_restaurant_ids = bundle.get("train_restaurant_ids", set())
 test_restaurant_ids = bundle.get("test_restaurant_ids", set())
 
+# --- GLOBAL HIERARCHY: COUNTRIES -> CITIES -> LOCALITIES ---
+COUNTRY_CODE_MAP = {
+    1: "India",
+    14: "Australia",
+    30: "Brazil",
+    37: "Canada",
+    94: "Indonesia",
+    148: "New Zealand",
+    162: "Philippines",
+    166: "Qatar",
+    184: "Singapore",
+    189: "South Africa",
+    191: "Sri Lanka",
+    208: "Turkey",
+    214: "UAE",
+    215: "United Kingdom",
+    216: "United States",
+}
+
+# Precompute country-to-city-to-locality and coordinates mapping from Dataset .csv
+country_catalog = {}
+try:
+    _raw_df = pd.read_csv("Dataset .csv", encoding_errors="replace")
+    _raw_df.columns = [c.strip().replace("\ufeff", "") for c in _raw_df.columns]
+    _raw_df["Country"] = _raw_df["Country Code"].map(COUNTRY_CODE_MAP).fillna("Other")
+
+    for c_name, c_group in _raw_df.groupby("Country"):
+        c_code = int(c_group["Country Code"].iloc[0])
+        c_curr = str(c_group["Currency"].mode().iloc[0])
+        city_dict = {}
+        for ct_name, ct_group in c_group.groupby("City"):
+            ct_locs = sorted([str(l) for l in ct_group["Locality"].dropna().unique().tolist() if str(l).strip()])
+            lat = round(float(ct_group["Latitude"].median()), 4)
+            lon = round(float(ct_group["Longitude"].median()), 4)
+            ct_curr = str(ct_group["Currency"].mode().iloc[0])
+            city_dict[ct_name] = {
+                "lat": lat,
+                "lon": lon,
+                "currency": ct_curr,
+                "localities": ct_locs,
+            }
+        country_catalog[c_name] = {
+            "code": c_code,
+            "currency": c_curr,
+            "cities": city_dict,
+        }
+except Exception as e:
+    print("Warning: could not compile country_catalog from Dataset .csv:", e)
+
+# Add generic Worldwide / Custom option
+country_catalog["Worldwide / Other Country"] = {
+    "code": 0,
+    "currency": "Dollar($)",
+    "cities": {
+        "Other / Custom City": {
+            "lat": 20.0,
+            "lon": 0.0,
+            "currency": "Dollar($)",
+            "localities": ["Other / Custom Locality"],
+        }
+    },
+}
+
 # Initialize TreeExplainers for SHAP feature attribution
 prep1 = model_mode1.named_steps["prep"]
 reg1 = model_mode1.named_steps["reg"]
@@ -189,11 +252,17 @@ def index():
         mode2_stats=mode2_stats,
         eval_metrics=mode1_stats,
         sample_restaurants=sample_restaurants,
+        country_catalog=country_catalog,
         cities=cities,
         currencies=currencies,
         top_cuisines=[c for c in top_cuisines if c != "Other"] + ["Other"],
         top_localities=[l for l in top_localities if l != "Other"] + ["Other"],
     )
+
+
+@app.route("/api/country_catalog")
+def get_country_catalog():
+    return jsonify(country_catalog)
 
 
 @app.route("/api/search_restaurants")

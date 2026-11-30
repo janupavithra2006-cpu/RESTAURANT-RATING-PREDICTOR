@@ -66,41 +66,10 @@ document.addEventListener("DOMContentLoaded", () => {
             item.classList.add("active");
             document.getElementById(targetTab).classList.add("active");
 
-            if (sectionTitle && tabDescriptions[targetTab]) {
+            if (tabDescriptions[targetTab]) {
                 sectionTitle.textContent = tabDescriptions[targetTab].title;
                 sectionDesc.textContent = tabDescriptions[targetTab].desc;
             }
-        });
-    });
-
-    // --- 2B. DASHBOARD MODE TOGGLE (WITH VOTES vs PRE-LAUNCH) ---
-    const btnToggleWVotes = document.getElementById("btn-toggle-wvotes");
-    const btnTogglePreLaunch = document.getElementById("btn-toggle-prelaunch");
-    const boxMode1 = document.getElementById("box-mode1");
-    const boxMode2 = document.getElementById("box-mode2");
-
-    if (btnToggleWVotes && btnTogglePreLaunch) {
-        btnToggleWVotes.addEventListener("click", () => {
-            btnToggleWVotes.classList.add("active");
-            btnTogglePreLaunch.classList.remove("active");
-            if (boxMode1) boxMode1.classList.add("active");
-            if (boxMode2) boxMode2.classList.remove("active");
-        });
-
-        btnTogglePreLaunch.addEventListener("click", () => {
-            btnTogglePreLaunch.classList.add("active");
-            btnToggleWVotes.classList.remove("active");
-            if (boxMode2) boxMode2.classList.add("active");
-            if (boxMode1) boxMode1.classList.remove("active");
-        });
-    }
-
-    // Why This Insight pills interactive toggle
-    const insightPills = document.querySelectorAll(".insight-filter-pill");
-    insightPills.forEach(pill => {
-        pill.addEventListener("click", () => {
-            insightPills.forEach(p => p.classList.remove("active"));
-            pill.classList.add("active");
         });
     });
 
@@ -285,6 +254,152 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
+    // --- 4B. DYNAMIC WORLDWIDE CASCADING COUNTRY -> CITY -> LOCALITY DROPDOWNS ---
+    const countrySelect = document.getElementById("inp-country-select");
+    const countryCodeHidden = document.getElementById("inp-country");
+    const citySelect = document.getElementById("inp-city");
+    const cityCustomInput = document.getElementById("inp-city-custom");
+    const btnToggleCustomCity = document.getElementById("btn-toggle-custom-city");
+    const localitySelect = document.getElementById("inp-locality");
+    const localityCustomInput = document.getElementById("inp-locality-custom");
+    const btnToggleCustomLocality = document.getElementById("btn-toggle-custom-locality");
+    const currencySelect = document.getElementById("inp-currency");
+    const latInput = document.getElementById("inp-lat");
+    const lonInput = document.getElementById("inp-lon");
+
+    let catalogData = null;
+    let isCustomCityActive = false;
+    let isCustomLocalityActive = false;
+
+    // Toggle custom city text box
+    btnToggleCustomCity.addEventListener("click", () => {
+        isCustomCityActive = !isCustomCityActive;
+        if (isCustomCityActive) {
+            cityCustomInput.style.display = "block";
+            cityCustomInput.focus();
+            btnToggleCustomCity.textContent = "↩ Select from list";
+        } else {
+            cityCustomInput.style.display = "none";
+            btnToggleCustomCity.textContent = "+ Type custom city";
+        }
+    });
+
+    // Toggle custom locality text box
+    btnToggleCustomLocality.addEventListener("click", () => {
+        isCustomLocalityActive = !isCustomLocalityActive;
+        if (isCustomLocalityActive) {
+            localityCustomInput.style.display = "block";
+            localityCustomInput.focus();
+            btnToggleCustomLocality.textContent = "↩ Select from list";
+        } else {
+            localityCustomInput.style.display = "none";
+            btnToggleCustomLocality.textContent = "+ Type custom locality";
+        }
+    });
+
+    function populateLocalities(cityInfo) {
+        localitySelect.innerHTML = "";
+        let locList = [];
+        if (cityInfo && cityInfo.localities && cityInfo.localities.length > 0) {
+            locList = cityInfo.localities;
+        } else {
+            locList = ["Downtown", "Main Street", "Central Market", "Other / Custom Area"];
+        }
+
+        locList.forEach(loc => {
+            const opt = document.createElement("option");
+            opt.value = loc;
+            opt.textContent = loc;
+            localitySelect.appendChild(opt);
+        });
+
+        // Ensure "Other" exists as a choice
+        if (!locList.includes("Other")) {
+            const optOther = document.createElement("option");
+            optOther.value = "Other";
+            optOther.textContent = "Other (Any other location)";
+            localitySelect.appendChild(optOther);
+        }
+    }
+
+    function populateCities(countryName) {
+        if (!catalogData || !catalogData[countryName]) return;
+        const cData = catalogData[countryName];
+        countryCodeHidden.value = cData.code || 0;
+
+        citySelect.innerHTML = "";
+        const cityNames = Object.keys(cData.cities || {});
+
+        cityNames.forEach((cName, idx) => {
+            const opt = document.createElement("option");
+            opt.value = cName;
+            opt.textContent = cName;
+            if (idx === 0) opt.selected = true;
+            citySelect.appendChild(opt);
+        });
+
+        // Add "Other City" option in dropdown
+        const optOtherCity = document.createElement("option");
+        optOtherCity.value = "Other";
+        optOtherCity.textContent = "Other / Unlisted City...";
+        citySelect.appendChild(optOtherCity);
+
+        // Update default selected city info
+        const firstCity = cityNames[0] || "Other";
+        onCitySelected(countryName, firstCity);
+    }
+
+    function onCitySelected(countryName, cityName) {
+        if (!catalogData || !catalogData[countryName]) return;
+        const cData = catalogData[countryName];
+        const cityInfo = cData.cities ? cData.cities[cityName] : null;
+
+        if (cityInfo) {
+            latInput.value = cityInfo.lat || 20.0;
+            lonInput.value = cityInfo.lon || 0.0;
+
+            // Update currency automatically if matched
+            if (cityInfo.currency) {
+                Array.from(currencySelect.options).forEach(opt => {
+                    if (opt.value === cityInfo.currency || opt.textContent.includes(cityInfo.currency.split("(")[0])) {
+                        opt.selected = true;
+                    }
+                });
+            }
+            populateLocalities(cityInfo);
+        } else {
+            populateLocalities(null);
+        }
+    }
+
+    // Fetch and initialize catalog
+    fetch("/api/country_catalog")
+        .then(res => res.json())
+        .then(data => {
+            catalogData = data;
+            // Listen for country changes
+            countrySelect.addEventListener("change", (e) => {
+                populateCities(e.target.value);
+            });
+
+            // Listen for city changes
+            citySelect.addEventListener("change", (e) => {
+                const selectedCountry = countrySelect.value;
+                const selectedCity = e.target.value;
+                if (selectedCity === "Other") {
+                    isCustomCityActive = true;
+                    cityCustomInput.style.display = "block";
+                    cityCustomInput.focus();
+                    btnToggleCustomCity.textContent = "↩ Select from list";
+                }
+                onCitySelected(selectedCountry, selectedCity);
+            });
+
+            // Initial setup for default Country (India)
+            populateCities(countrySelect.value || "India");
+        })
+        .catch(err => console.error("Error loading country catalog:", err));
+
     // --- 5. PREDICT NEW RESTAURANT SUBMIT & WHAT-IF SIMULATION ---
     const newForm = document.getElementById("new-rest-form");
     const newResult = document.getElementById("new-result");
@@ -310,11 +425,20 @@ document.addEventListener("DOMContentLoaded", () => {
         e.preventDefault();
 
         const cost = parseFloat(document.getElementById("inp-cost").value);
+        const resolvedCity = (isCustomCityActive && cityCustomInput.value.trim()) 
+            ? cityCustomInput.value.trim() 
+            : document.getElementById("inp-city").value;
+
+        const resolvedLocality = (isCustomLocalityActive && localityCustomInput.value.trim()) 
+            ? localityCustomInput.value.trim() 
+            : document.getElementById("inp-locality").value;
+
         const payload = {
             mode: currentMode,
             country_code: parseInt(document.getElementById("inp-country").value),
-            city: document.getElementById("inp-city").value,
-            locality: document.getElementById("inp-locality").value,
+            country: document.getElementById("inp-country-select").value,
+            city: resolvedCity,
+            locality: resolvedLocality,
             currency: document.getElementById("inp-currency").value,
             latitude: parseFloat(document.getElementById("inp-lat").value),
             longitude: parseFloat(document.getElementById("inp-lon").value),
