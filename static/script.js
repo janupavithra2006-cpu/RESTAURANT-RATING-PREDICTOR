@@ -66,10 +66,41 @@ document.addEventListener("DOMContentLoaded", () => {
             item.classList.add("active");
             document.getElementById(targetTab).classList.add("active");
 
-            if (tabDescriptions[targetTab]) {
+            if (sectionTitle && tabDescriptions[targetTab]) {
                 sectionTitle.textContent = tabDescriptions[targetTab].title;
                 sectionDesc.textContent = tabDescriptions[targetTab].desc;
             }
+        });
+    });
+
+    // --- 2B. DASHBOARD MODE TOGGLE (WITH VOTES vs PRE-LAUNCH) ---
+    const btnToggleWVotes = document.getElementById("btn-toggle-wvotes");
+    const btnTogglePreLaunch = document.getElementById("btn-toggle-prelaunch");
+    const boxMode1 = document.getElementById("box-mode1");
+    const boxMode2 = document.getElementById("box-mode2");
+
+    if (btnToggleWVotes && btnTogglePreLaunch) {
+        btnToggleWVotes.addEventListener("click", () => {
+            btnToggleWVotes.classList.add("active");
+            btnTogglePreLaunch.classList.remove("active");
+            if (boxMode1) boxMode1.classList.add("active");
+            if (boxMode2) boxMode2.classList.remove("active");
+        });
+
+        btnTogglePreLaunch.addEventListener("click", () => {
+            btnTogglePreLaunch.classList.add("active");
+            btnToggleWVotes.classList.remove("active");
+            if (boxMode2) boxMode2.classList.add("active");
+            if (boxMode1) boxMode1.classList.remove("active");
+        });
+    }
+
+    // Why This Insight pills interactive toggle
+    const insightPills = document.querySelectorAll(".insight-filter-pill");
+    insightPills.forEach(pill => {
+        pill.addEventListener("click", () => {
+            insightPills.forEach(p => p.classList.remove("active"));
+            pill.classList.add("active");
         });
     });
 
